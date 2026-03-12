@@ -237,3 +237,9 @@ replace (
 	github.com/mitchellh/osext => github.com/kardianos/osext v0.0.0-20190222173326-2bc1f35cddc0
 	github.com/moby/buildkit => github.com/Mirantis/buildkit v0.12.6-m.3
 )
+
+require github.com/moby/sys/userns v0.1.0 // indirect
+
+replace github.com/containerd/containerd => github.com/balena-os/balena-containerd v1.7.13-0.20260312152543-c69d1a3f4104
+
+replace github.com/opencontainers/runc => github.com/balena-os/balena-runc v1.2.9-0.20251114161102-6d250e9a9f03

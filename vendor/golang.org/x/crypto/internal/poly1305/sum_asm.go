@@ -2,7 +2,11 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+<<<<<<<< HEAD:vendor/golang.org/x/crypto/internal/poly1305/sum_asm.go
 //go:build gc && !purego && (amd64 || loong64 || ppc64 || ppc64le)
+========
+//go:build gc && !purego && (ppc64 || ppc64le)
+>>>>>>>> f810376750 (vendor: add replace directives for balena forks):vendor/golang.org/x/crypto/internal/poly1305/sum_ppc64x.go
 
 package poly1305
 
