@@ -137,6 +137,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sso v1.25.2 // indirect
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.30.0 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.33.17 // indirect
+	github.com/balena-os/circbuf v0.1.3 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/bits-and-blooms/bitset v1.13.0 // indirect
 	github.com/cenkalti/backoff/v4 v4.2.1 // indirect
@@ -238,7 +239,10 @@ replace (
 	github.com/moby/buildkit => github.com/Mirantis/buildkit v0.12.6-m.3
 )
 
-require github.com/moby/sys/userns v0.1.0 // indirect
+require (
+	github.com/balena-os/librsync-go v0.9.0
+	github.com/moby/sys/userns v0.1.0 // indirect
+)
 
 replace github.com/containerd/containerd => github.com/balena-os/balena-containerd v1.7.13-0.20260312152543-c69d1a3f4104
 
