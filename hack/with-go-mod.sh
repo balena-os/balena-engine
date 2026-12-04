@@ -22,10 +22,15 @@ if test -e "${ROOTDIR}/go.mod"; then
 else
 	set -x
 
+	# Keep the 'go' and 'godebug' lines in sync with vendor.mod, so that
+	# everything run through this script gets the same default GODEBUG
+	# settings as the binaries we ship.
 	tee "${ROOTDIR}/go.mod" >&2 <<- EOF
 		module github.com/docker/docker
 
-		go 1.23.0
+		go 1.24.0
+
+		godebug multipathtcp=0
 	EOF
 	trap 'rm -f "${ROOTDIR}/go.mod"' EXIT
 fi
