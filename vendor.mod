@@ -5,6 +5,14 @@
 module github.com/docker/docker
 
 go 1.26.0
+// The 'go' line above selects the default GODEBUG settings compiled into the
+// binaries. With 1.24 or later these include the X25519MLKEM768 post-quantum
+// key exchange (tlsmlkem) for TLS clients and servers.
+//
+// Go 1.24 also enables MPTCP on TCP listeners by default (published-port
+// proxies, the TCP API socket, ...). Keep the previous behaviour until that
+// has been evaluated on its own. Drop this line to adopt the new default.
+godebug multipathtcp=0
 
 require (
 	cloud.google.com/go/compute/metadata v0.9.0
