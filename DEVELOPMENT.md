@@ -253,16 +253,50 @@ root before running `vendor.sh`, as these will interfere with the process.
 We need to merge the upstream release into the engine repository and update our
 component forks to the new versions.
 
+### Find the current upstream version
+
+Plain `git describe` shows our own release tags, not the upstream version.
+Use the `upstream/*` tags:
+
+```sh
+git describe --tags --match 'upstream/*' --abbrev=0 origin/HEAD
+```
+
+For history before the `upstream/*` tags, fetch the moby tags into `refs/moby/`
+and find the newest merged one:
+
+```sh
+git fetch --no-tags https://github.com/moby/moby.git '+refs/tags/v*:refs/moby/v*'
+git for-each-ref --merged origin/HEAD --sort=-v:refname --count=1 \
+  --format='%(refname:short)' refs/moby/
+```
+
+Both commands show only merged upstream tags, not cherry-picked fixes.
+`origin/HEAD` is set at clone time; run `git remote set-head origin --auto` if
+the default branch has changed since.
+
 ### Merge upstream changes in engine repo
 
-First, fetch the new commits and tags from upstream:
-`git fetch --tags https://github.com/moby/moby.git`.
+Fetch only the target moby tag into `refs/moby/`, which keeps moby's tags out
+of `refs/tags`. Then tag moby's commit and merge that tag:
 
-Use `git merge <TARGET_VERSION>` and solve the merge conflicts. You can ignore
-`vendor.mod` for now.
+```sh
+git fetch --no-tags https://github.com/moby/moby.git 'refs/tags/<TARGET_VERSION>:refs/moby/<TARGET_VERSION>'
+git tag -a upstream/<TARGET_VERSION> -m 'moby <TARGET_VERSION>' 'refs/moby/<TARGET_VERSION>^{}'
+git merge upstream/<TARGET_VERSION>
+```
+
+The tag is on moby's commit, so our branch is always ahead of it, and
+`git describe --tags --match 'upstream/*' --abbrev=0` gives the last upstream
+version.
+
+Solve the merge conflicts. You can ignore `vendor.mod` for now.
 
 You can also ignore everything under `./vendor`. To make it easier you can do:
 `git reset ./vendor/ && git checkout -- ./vendor/ && git clean -df ./vendor/`
+
+Push the tag together with the merge branch:
+`git push origin upstream/<TARGET_VERSION>`.
 
 ### Bring components up-to-date
 
