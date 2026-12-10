@@ -47,7 +47,7 @@ Relevant code:
 * On the Engine side, delta creation is implemented in the
   [`ImageService.DeltaCreate()`](https://github.com/balena-os/balena-engine/blob/2cd17c44b267813dfc1153f7d08306024d1fc032/daemon/images/image_delta.go#L29)
   function (at `daemon/images/image_delta.go`). This code is pretty much
-  self-contained.
+  self-contained. See the [blog post](https://balena-blog.pages.dev/a-yearful-of-balena-engine-progress#delta-on-load) for background.
 * Applying deltas is a bit more complicated, as our code is "mixed" with Moby's
   code. The main point of interest is the
   `LayerDownloadManager.makeDownloadFunc()` function (at
