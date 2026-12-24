@@ -28,12 +28,10 @@ import (
 
 	"github.com/containerd/go-cni"
 	"github.com/containerd/typeurl/v2"
-	"github.com/hashicorp/go-multierror"
 	"github.com/sirupsen/logrus"
 	runtime "k8s.io/cri-api/pkg/apis/runtime/v1"
 
 	"github.com/containerd/containerd"
-	"github.com/containerd/containerd/log"
 	"github.com/containerd/containerd/pkg/cri/annotations"
 	criconfig "github.com/containerd/containerd/pkg/cri/config"
 	"github.com/containerd/containerd/pkg/cri/sbserver/podsandbox"
@@ -42,6 +40,7 @@ import (
 	"github.com/containerd/containerd/pkg/cri/util"
 	"github.com/containerd/containerd/pkg/netns"
 	sb "github.com/containerd/containerd/sandbox"
+	"github.com/containerd/log"
 )
 
 func init() {
@@ -120,7 +119,8 @@ func (c *criService) RunPodSandbox(ctx context.Context, r *runtime.RunPodSandbox
 			RuntimeHandler: r.GetRuntimeHandler(),
 		},
 		sandboxstore.Status{
-			State: sandboxstore.StateUnknown,
+			State:     sandboxstore.StateUnknown,
+			CreatedAt: time.Now().UTC(),
 		},
 	)
 
@@ -237,8 +237,8 @@ func (c *criService) RunPodSandbox(ctx context.Context, r *runtime.RunPodSandbox
 			cleanupErr = fmt.Errorf("failed to cleanup sandbox: %w", cerr)
 
 			// Strip last error as cleanup error to handle separately
-			if merr, ok := err.(*multierror.Error); ok {
-				if errs := merr.WrappedErrors(); len(errs) > 0 {
+			if merr, ok := err.(interface{ Unwrap() []error }); ok {
+				if errs := merr.Unwrap(); len(errs) > 0 {
 					err = errs[0]
 				}
 			}
@@ -261,6 +261,8 @@ func (c *criService) RunPodSandbox(ctx context.Context, r *runtime.RunPodSandbox
 	}
 
 	sandbox.ProcessLabel = labels["selinux_label"]
+
+	defer c.nri.BlockPluginSync().Unblock()
 
 	err = c.nri.RunPodSandbox(ctx, &sandbox)
 	if err != nil {
@@ -507,7 +509,7 @@ func selectPodIPs(ctx context.Context, configs []*cni.IPConfig, preference strin
 		}
 	case "ipv6":
 		for i, ip := range configs {
-			if ip.IP.To16() != nil {
+			if ip.IP.To4() == nil {
 				return ipString(ip), append(extra, toStrings(configs[i+1:])...)
 			}
 			extra = append(extra, ipString(ip))

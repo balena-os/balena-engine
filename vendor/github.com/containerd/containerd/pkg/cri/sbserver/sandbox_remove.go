@@ -21,8 +21,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/containerd/log"
+
 	"github.com/containerd/containerd/errdefs"
-	"github.com/containerd/containerd/log"
 
 	"github.com/sirupsen/logrus"
 	runtime "k8s.io/cri-api/pkg/apis/runtime/v1"
@@ -43,6 +44,9 @@ func (c *criService) RemovePodSandbox(ctx context.Context, r *runtime.RemovePodS
 			r.GetPodSandboxId())
 		return &runtime.RemovePodSandboxResponse{}, nil
 	}
+
+	defer c.nri.BlockPluginSync().Unblock()
+
 	// Use the full sandbox id.
 	id := sandbox.ID
 

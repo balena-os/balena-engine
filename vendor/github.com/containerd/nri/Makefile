@@ -42,6 +42,7 @@ PLUGINS := \
 	$(BIN_PATH)/device-injector \
 	$(BIN_PATH)/hook-injector \
 	$(BIN_PATH)/differ \
+	$(BIN_PATH)/ulimit-adjuster \
 	$(BIN_PATH)/v010-adapter \
 	$(BIN_PATH)/template
 
@@ -105,6 +106,10 @@ $(BIN_PATH)/differ: $(wildcard plugins/differ/*.go)
 	$(Q)echo "Building $@..."; \
 	cd $(dir $<) && $(GO_BUILD) -o $@ .
 
+$(BIN_PATH)/ulimit-adjuster: $(wildcard plugins/ulimit-adjuster/*.go)
+	$(Q)echo "Building $@..."; \
+	cd $(dir $<) && $(GO_BUILD) -o $@ .
+
 $(BIN_PATH)/v010-adapter: $(wildcard plugins/v010-adapter/*.go)
 	$(Q)echo "Building $@..."; \
 	cd $(dir $<) && $(GO_BUILD) -o $@ .
@@ -119,7 +124,7 @@ $(BIN_PATH)/template: $(wildcard plugins/template/*.go)
 
 test-gopkgs: ginkgo-tests test-ulimits
 
-SKIPPED_PKGS="ulimit-adjuster"
+SKIPPED_PKGS="ulimit-adjuster,device-injector"
 
 ginkgo-tests:
 	$(Q)$(GINKGO) run \
@@ -132,11 +137,14 @@ ginkgo-tests:
 	    --coverprofile coverprofile \
 	    --succinct \
 	    --skip-package $(SKIPPED_PKGS) \
-	    -r .; \
+	    -r && \
 	$(GO_CMD) tool cover -html=$(COVERAGE_PATH)/coverprofile -o $(COVERAGE_PATH)/coverage.html
 
 test-ulimits:
-	$(Q)$(GO_TEST) -v ./plugins/ulimit-adjuster
+	$(Q)cd ./plugins/ulimit-adjuster && $(GO_TEST) -v
+
+test-device-injector:
+	$(Q)cd ./plugins/device-injector && $(GO_TEST) -v
 
 codecov: SHELL := $(shell which bash)
 codecov:
@@ -157,6 +165,13 @@ vet:
 
 golangci-lint:
 	$(Q)$(GOLANG_CILINT) run
+
+validate-repo-no-changes:
+	$(Q)test -z "$$(git status --short | tee /dev/stderr)" || { \
+		echo "Repository has changes."; \
+		echo "Please make sure to commit all changes, including generated files."; \
+		exit 1; \
+	}
 
 #
 # proto generation targets

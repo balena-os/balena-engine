@@ -20,26 +20,30 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
-	"github.com/containerd/containerd"
-	"github.com/containerd/containerd/containers"
-	"github.com/containerd/containerd/errdefs"
-	"github.com/containerd/containerd/log"
-	"github.com/containerd/containerd/pkg/blockio"
-	"github.com/containerd/containerd/pkg/cri/annotations"
-	"github.com/containerd/containerd/pkg/cri/constants"
-	cstore "github.com/containerd/containerd/pkg/cri/store/container"
-	sstore "github.com/containerd/containerd/pkg/cri/store/sandbox"
-	ctrdutil "github.com/containerd/containerd/pkg/cri/util"
+	"github.com/containerd/log"
 	"github.com/containerd/typeurl/v2"
 	"github.com/opencontainers/runtime-spec/specs-go"
 	runtimespec "github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/opencontainers/runtime-tools/generate"
 	cri "k8s.io/cri-api/pkg/apis/runtime/v1"
 
-	"github.com/containerd/containerd/pkg/nri"
+	"github.com/containerd/containerd"
+	"github.com/containerd/containerd/containers"
+	"github.com/containerd/containerd/errdefs"
+	"github.com/containerd/containerd/pkg/blockio"
+	"github.com/containerd/containerd/pkg/cri/annotations"
+	"github.com/containerd/containerd/pkg/cri/constants"
+	criopts "github.com/containerd/containerd/pkg/cri/opts"
+	cstore "github.com/containerd/containerd/pkg/cri/store/container"
+	sstore "github.com/containerd/containerd/pkg/cri/store/sandbox"
+	ctrdutil "github.com/containerd/containerd/pkg/cri/util"
+
 	"github.com/containerd/nri/pkg/api"
 	nrigen "github.com/containerd/nri/pkg/runtime-tools/generate"
+
+	"github.com/containerd/containerd/pkg/nri"
 )
 
 type API struct {
@@ -47,9 +51,10 @@ type API struct {
 	nri nri.API
 }
 
-func NewAPI(nri nri.API) *API {
+func NewAPI(nri nri.API, cri CRIImplementation) *API {
 	return &API{
 		nri: nri,
+		cri: cri,
 	}
 }
 
@@ -59,12 +64,11 @@ func (a *API) IsDisabled() bool {
 
 func (a *API) IsEnabled() bool { return !a.IsDisabled() }
 
-func (a *API) Register(cri CRIImplementation) error {
+func (a *API) Register() error {
 	if a.IsDisabled() {
 		return nil
 	}
 
-	a.cri = cri
 	nri.RegisterDomain(a)
 
 	return a.nri.Start()
@@ -317,6 +321,36 @@ func (a *API) WithContainerAdjustment() containerd.NewContainerOpts {
 		},
 	)
 
+	cdiInjectOpt := nrigen.WithCDIDeviceInjector(
+		func(s *runtimespec.Spec, devices []string) error {
+			if len(devices) == 0 {
+				return nil
+			}
+
+			if !a.cri.Config().EnableCDI {
+				return fmt.Errorf("can't inject CDI devices (%s): CDI is disabled by configuration", strings.Join(devices, ", "))
+			}
+
+			devs := make([]*cri.CDIDevice, 0, len(devices))
+			for _, name := range devices {
+				devs = append(devs, &cri.CDIDevice{Name: name})
+			}
+
+			// This is iffy at best, but as long as we pass in nil
+			// annotations, then ID is the only member accessed in
+			// the option WithCDI returns, and it is only used for
+			// log messages.
+			//
+			// The alternative would be to do a CDI cache refresh
+			// followed by CDI injection of devices, which is what
+			// the option returned by WithCDI essentially does.
+			fakeCtr := &containers.Container{
+				ID: "NRI CDI device adjustment",
+			}
+			return criopts.WithCDI(nil, devs)(context.TODO(), nil, fakeCtr, s)
+		},
+	)
+
 	return func(ctx context.Context, _ *containerd.Client, c *containers.Container) error {
 		spec := &specs.Spec{}
 		if err := json.Unmarshal(c.Spec.GetValue(), spec); err != nil {
@@ -329,7 +363,7 @@ func (a *API) WithContainerAdjustment() containerd.NewContainerOpts {
 		}
 
 		sgen := generate.Generator{Config: spec}
-		ngen := nrigen.SpecGenerator(&sgen, resourceCheckOpt, rdtResolveOpt, blkioResolveOpt)
+		ngen := nrigen.SpecGenerator(&sgen, resourceCheckOpt, rdtResolveOpt, blkioResolveOpt, cdiInjectOpt)
 
 		err = ngen.Adjust(adjust)
 		if err != nil {
@@ -357,6 +391,15 @@ func (a *API) WithContainerExit(criCtr *cstore.Container) containerd.ProcessDele
 		a.NotifyContainerExit(context.Background(), criCtr)
 		return nil
 	}
+}
+
+type PluginSyncBlock = nri.PluginSyncBlock
+
+func (a *API) BlockPluginSync() *PluginSyncBlock {
+	if a.IsDisabled() {
+		return nil
+	}
+	return a.nri.BlockPluginSync()
 }
 
 //

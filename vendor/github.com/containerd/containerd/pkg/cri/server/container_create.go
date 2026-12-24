@@ -33,13 +33,13 @@ import (
 
 	"github.com/containerd/containerd"
 	"github.com/containerd/containerd/containers"
-	"github.com/containerd/containerd/log"
 	"github.com/containerd/containerd/oci"
 	criconfig "github.com/containerd/containerd/pkg/cri/config"
 	cio "github.com/containerd/containerd/pkg/cri/io"
 	customopts "github.com/containerd/containerd/pkg/cri/opts"
 	containerstore "github.com/containerd/containerd/pkg/cri/store/container"
 	"github.com/containerd/containerd/pkg/cri/util"
+	"github.com/containerd/log"
 )
 
 func init() {
@@ -258,6 +258,8 @@ func (c *criService) CreateContainer(ctx context.Context, r *runtime.CreateConta
 			c.nri.UndoCreateContainer(deferCtx, &sandbox, id, spec)
 		}
 	}()
+
+	defer c.nri.BlockPluginSync().Unblock()
 
 	var cntr containerd.Container
 	if cntr, err = c.client.NewContainer(ctx, id, opts...); err != nil {

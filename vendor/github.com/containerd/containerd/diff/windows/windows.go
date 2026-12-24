@@ -28,20 +28,21 @@ import (
 	"time"
 
 	"github.com/Microsoft/go-winio"
+	"github.com/containerd/log"
+	"github.com/containerd/platforms"
+	"github.com/opencontainers/go-digest"
+	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
+
 	"github.com/containerd/containerd/archive"
 	"github.com/containerd/containerd/archive/compression"
 	"github.com/containerd/containerd/content"
 	"github.com/containerd/containerd/diff"
 	"github.com/containerd/containerd/errdefs"
 	"github.com/containerd/containerd/labels"
-	"github.com/containerd/containerd/log"
 	"github.com/containerd/containerd/metadata"
 	"github.com/containerd/containerd/mount"
 	"github.com/containerd/containerd/pkg/epoch"
-	"github.com/containerd/containerd/platforms"
 	"github.com/containerd/containerd/plugin"
-	"github.com/opencontainers/go-digest"
-	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 )
 
 func init() {
@@ -190,11 +191,13 @@ func (s windowsDiff) Compare(ctx context.Context, lower, upper []mount.Mount, op
 		config.MediaType = ocispec.MediaTypeImageLayerGzip
 	}
 
-	var isCompressed bool
+	compressionType := compression.Uncompressed
 	switch config.MediaType {
 	case ocispec.MediaTypeImageLayer:
 	case ocispec.MediaTypeImageLayerGzip:
-		isCompressed = true
+		compressionType = compression.Gzip
+	case ocispec.MediaTypeImageLayerZstd:
+		compressionType = compression.Zstd
 	default:
 		return emptyDesc, fmt.Errorf("unsupported diff media type: %v: %w", config.MediaType, errdefs.ErrNotImplemented)
 	}
@@ -238,10 +241,10 @@ func (s windowsDiff) Compare(ctx context.Context, lower, upper []mount.Mount, op
 		return emptyDesc, err
 	}
 
-	if isCompressed {
+	if compressionType != compression.Uncompressed {
 		dgstr := digest.SHA256.Digester()
 		var compressed io.WriteCloser
-		compressed, err = compression.CompressStream(cw, compression.Gzip)
+		compressed, err = compression.CompressStream(cw, compressionType)
 		if err != nil {
 			return emptyDesc, fmt.Errorf("failed to get compressed stream: %w", err)
 		}

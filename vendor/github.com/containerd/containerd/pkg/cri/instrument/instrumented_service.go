@@ -21,12 +21,13 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/containerd/log"
+	runtime "k8s.io/cri-api/pkg/apis/runtime/v1"
+
 	"github.com/containerd/containerd/errdefs"
-	"github.com/containerd/containerd/log"
 	"github.com/containerd/containerd/services/warning"
 	runtime_alpha "github.com/containerd/containerd/third_party/k8s.io/cri-api/pkg/apis/runtime/v1alpha2"
 	"github.com/containerd/containerd/tracing"
-	runtime "k8s.io/cri-api/pkg/apis/runtime/v1"
 
 	ctrdutil "github.com/containerd/containerd/pkg/cri/util"
 	"github.com/containerd/containerd/pkg/deprecation"
@@ -105,13 +106,13 @@ func (in *instrumentedAlphaService) checkInitialized(ctx context.Context) error 
 
 // emitUsageWarning emits a warning when v1alpha2 cri-api is called.
 func (in *instrumentedAlphaService) emitUsageWarning(ctx context.Context) {
-	// Only emit the warning the first time an v1alpha2 api is called
+	// Only log the warning the first time an v1alpha2 api is called
 	in.emitWarning.Do(func() {
 		log.G(ctx).Warning("CRI API v1alpha2 is deprecated since containerd v1.7 and removed in containerd v2.0. Use CRI API v1 instead.")
-		if in.warn != nil {
-			in.warn.Emit(ctx, deprecation.CRIAPIV1Alpha2)
-		}
 	})
+	if in.warn != nil {
+		in.warn.Emit(ctx, deprecation.CRIAPIV1Alpha2)
+	}
 }
 
 func (in *instrumentedService) RunPodSandbox(ctx context.Context, r *runtime.RunPodSandboxRequest) (res *runtime.RunPodSandboxResponse, err error) {
@@ -768,7 +769,7 @@ func (in *instrumentedService) ExecSync(ctx context.Context, r *runtime.ExecSync
 		if err != nil {
 			log.G(ctx).WithError(err).Errorf("ExecSync for %q failed", r.GetContainerId())
 		} else {
-			log.G(ctx).Debugf("ExecSync for %q returns with exit code %d", r.GetContainerId(), res.GetExitCode())
+			log.G(ctx).Tracef("ExecSync for %q returns with exit code %d", r.GetContainerId(), res.GetExitCode())
 		}
 	}()
 	res, err = in.c.ExecSync(ctrdutil.WithNamespace(ctx), r)
@@ -990,6 +991,10 @@ func (in *instrumentedService) PullImage(ctx context.Context, r *runtime.PullIma
 		span.SetStatus(err)
 	}()
 	res, err = in.c.PullImage(ctrdutil.WithNamespace(ctx), r)
+	// Sanitize error to remove sensitive information from both logs and returned gRPC error
+	if err != nil {
+		err = ctrdutil.SanitizeError(err)
+	}
 	return res, errdefs.ToGRPC(err)
 }
 
@@ -1016,6 +1021,10 @@ func (in *instrumentedAlphaService) PullImage(ctx context.Context, r *runtime_al
 	}
 	var v1res *runtime.PullImageResponse
 	v1res, err = in.c.PullImage(ctrdutil.WithNamespace(ctx), &v1r)
+	// Sanitize error to remove sensitive information from both logs and returned gRPC error
+	if err != nil {
+		err = ctrdutil.SanitizeError(err)
+	}
 	if v1res != nil {
 		resp := &runtime_alpha.PullImageResponse{}
 		perr := ctrdutil.V1RespToAlphaResp(v1res, resp)
@@ -1051,6 +1060,10 @@ func (in *instrumentedService) ListImages(ctx context.Context, r *runtime.ListIm
 		span.SetStatus(err)
 	}()
 	res, err = in.c.ListImages(ctrdutil.WithNamespace(ctx), r)
+	// Sanitize error to remove sensitive information from both logs and returned gRPC error
+	if err != nil {
+		err = ctrdutil.SanitizeError(err)
+	}
 	return res, errdefs.ToGRPC(err)
 }
 
@@ -1077,6 +1090,10 @@ func (in *instrumentedAlphaService) ListImages(ctx context.Context, r *runtime_a
 	}
 	var v1res *runtime.ListImagesResponse
 	v1res, err = in.c.ListImages(ctrdutil.WithNamespace(ctx), &v1r)
+	// Sanitize error to remove sensitive information from both logs and returned gRPC error
+	if err != nil {
+		err = ctrdutil.SanitizeError(err)
+	}
 	if v1res != nil {
 		resp := &runtime_alpha.ListImagesResponse{}
 		perr := ctrdutil.V1RespToAlphaResp(v1res, resp)
@@ -1112,6 +1129,10 @@ func (in *instrumentedService) ImageStatus(ctx context.Context, r *runtime.Image
 		span.SetStatus(err)
 	}()
 	res, err = in.c.ImageStatus(ctrdutil.WithNamespace(ctx), r)
+	// Sanitize error to remove sensitive information from both logs and returned gRPC error
+	if err != nil {
+		err = ctrdutil.SanitizeError(err)
+	}
 	return res, errdefs.ToGRPC(err)
 }
 
@@ -1138,6 +1159,10 @@ func (in *instrumentedAlphaService) ImageStatus(ctx context.Context, r *runtime_
 	}
 	var v1res *runtime.ImageStatusResponse
 	v1res, err = in.c.ImageStatus(ctrdutil.WithNamespace(ctx), &v1r)
+	// Sanitize error to remove sensitive information from both logs and returned gRPC error
+	if err != nil {
+		err = ctrdutil.SanitizeError(err)
+	}
 	if v1res != nil {
 		resp := &runtime_alpha.ImageStatusResponse{}
 		perr := ctrdutil.V1RespToAlphaResp(v1res, resp)
@@ -1172,6 +1197,10 @@ func (in *instrumentedService) RemoveImage(ctx context.Context, r *runtime.Remov
 		span.SetStatus(err)
 	}()
 	res, err := in.c.RemoveImage(ctrdutil.WithNamespace(ctx), r)
+	// Sanitize error to remove sensitive information from both logs and returned gRPC error
+	if err != nil {
+		err = ctrdutil.SanitizeError(err)
+	}
 	return res, errdefs.ToGRPC(err)
 }
 
@@ -1197,6 +1226,10 @@ func (in *instrumentedAlphaService) RemoveImage(ctx context.Context, r *runtime_
 	}
 	var v1res *runtime.RemoveImageResponse
 	v1res, err = in.c.RemoveImage(ctrdutil.WithNamespace(ctx), &v1r)
+	// Sanitize error to remove sensitive information from both logs and returned gRPC error
+	if err != nil {
+		err = ctrdutil.SanitizeError(err)
+	}
 	if v1res != nil {
 		resp := &runtime_alpha.RemoveImageResponse{}
 		perr := ctrdutil.V1RespToAlphaResp(v1res, resp)
@@ -1221,12 +1254,12 @@ func (in *instrumentedService) ImageFsInfo(ctx context.Context, r *runtime.Image
 	}
 	ctx, span := tracing.StartSpan(ctx, tracing.Name(criSpanPrefix, "ImageFsInfo"))
 	defer span.End()
-	log.G(ctx).Debugf("ImageFsInfo")
+	log.G(ctx).Tracef("ImageFsInfo")
 	defer func() {
 		if err != nil {
 			log.G(ctx).WithError(err).Error("ImageFsInfo failed")
 		} else {
-			log.G(ctx).Debugf("ImageFsInfo returns filesystem info %+v", res.ImageFilesystems)
+			log.G(ctx).Tracef("ImageFsInfo returns filesystem info %+v", res.ImageFilesystems)
 		}
 		span.SetStatus(err)
 	}()
@@ -1278,12 +1311,12 @@ func (in *instrumentedService) PodSandboxStats(ctx context.Context, r *runtime.P
 	if err := in.checkInitialized(); err != nil {
 		return nil, err
 	}
-	log.G(ctx).Debugf("PodSandboxStats for %q", r.GetPodSandboxId())
+	log.G(ctx).Tracef("PodSandboxStats for %q", r.GetPodSandboxId())
 	defer func() {
 		if err != nil {
 			log.G(ctx).WithError(err).Errorf("PodSandboxStats for %q failed", r.GetPodSandboxId())
 		} else {
-			log.G(ctx).Debugf("PodSandboxStats for %q returns stats %+v", r.GetPodSandboxId(), res.GetStats())
+			log.G(ctx).Tracef("PodSandboxStats for %q returns stats %+v", r.GetPodSandboxId(), res.GetStats())
 		}
 	}()
 	res, err = in.c.PodSandboxStats(ctrdutil.WithNamespace(ctx), r)
@@ -1331,12 +1364,12 @@ func (in *instrumentedService) ContainerStats(ctx context.Context, r *runtime.Co
 	if err := in.checkInitialized(); err != nil {
 		return nil, err
 	}
-	log.G(ctx).Debugf("ContainerStats for %q", r.GetContainerId())
+	log.G(ctx).Tracef("ContainerStats for %q", r.GetContainerId())
 	defer func() {
 		if err != nil {
 			log.G(ctx).WithError(err).Errorf("ContainerStats for %q failed", r.GetContainerId())
 		} else {
-			log.G(ctx).Debugf("ContainerStats for %q returns stats %+v", r.GetContainerId(), res.GetStats())
+			log.G(ctx).Tracef("ContainerStats for %q returns stats %+v", r.GetContainerId(), res.GetStats())
 		}
 	}()
 	res, err = in.c.ContainerStats(ctrdutil.WithNamespace(ctx), r)
@@ -1721,7 +1754,7 @@ func (in *instrumentedService) ListMetricDescriptors(ctx context.Context, r *run
 		if err != nil {
 			log.G(ctx).WithError(err).Errorf("ListMetricDescriptors failed, error")
 		} else {
-			log.G(ctx).Debug("ListMetricDescriptors returns successfully")
+			log.G(ctx).Trace("ListMetricDescriptors returns successfully")
 		}
 	}()
 
@@ -1738,7 +1771,7 @@ func (in *instrumentedService) ListPodSandboxMetrics(ctx context.Context, r *run
 		if err != nil {
 			log.G(ctx).WithError(err).Errorf("ListPodSandboxMetrics failed, error")
 		} else {
-			log.G(ctx).Debug("ListPodSandboxMetrics returns successfully")
+			log.G(ctx).Trace("ListPodSandboxMetrics returns successfully")
 		}
 	}()
 

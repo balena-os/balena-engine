@@ -19,12 +19,12 @@ package sbserver
 import (
 	"fmt"
 
-	"github.com/container-orchestrated-devices/container-device-interface/pkg/cdi"
 	"github.com/containerd/containerd/pkg/cap"
-	"github.com/containerd/containerd/pkg/userns"
 	"github.com/containerd/go-cni"
+	"github.com/moby/sys/userns"
 	"github.com/opencontainers/selinux/go-selinux"
 	"github.com/sirupsen/logrus"
+	"tags.cncf.io/container-device-interface/pkg/cdi"
 )
 
 // networkAttachCount is the minimum number of networks the PodSandbox
@@ -89,8 +89,7 @@ func (c *criService) initPlatform() (err error) {
 	}
 
 	if c.config.EnableCDI {
-		reg := cdi.GetRegistry()
-		err = reg.Configure(cdi.WithSpecDirs(c.config.CDISpecDirs...))
+		err = cdi.Configure(cdi.WithSpecDirs(c.config.CDISpecDirs...))
 		if err != nil {
 			return fmt.Errorf("failed to configure CDI registry")
 		}
