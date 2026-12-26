@@ -135,6 +135,18 @@ balena-engine-daemon &
 balena-engine ps
 ```
 
+#### Build and run on a balenaOS device of the same archictecture
+In this case you should build a statically linked executable like the command below. The tags are from the meta-balena Bitbake recipe ([code](https://github.com/balena-os/meta-balena/blob/master/meta-balena-common/recipes-containers/balena/balena_git.bb)).
+
+```
+DOCKER_BUILDTAGS="no_btrfs no_cri no_devmapper no_nri no_zfs exclude_disk_quota exclude_graphdriver_btrfs exclude_graphdriver_devicemapper exclude_graphdriver_zfs no_buildkit" make binary
+```
+
+Use a bind mount to overlay the build and avoid issues with a read-only root filesystem. Adapt for the location of the built binary. Remember though that this mount will not persist across a reboot.
+```
+mount --bind /mnt/data/tmp/balena-engine /usr/bin/balena-engine
+```
+
 #### Cross-compiling
 
 Sometimes you may want to try your freshly built balenaEngine on a device. For
